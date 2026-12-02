@@ -1,50 +1,55 @@
 import numpy as np
+
 from types import SimpleNamespace
 from vision.caracteristicas import extraer_caracteristicas
 
-# Simulamos los 21 puntos anatómicos de una mano.
+generador = np.random.default_rng(42)
+coordenadas = generador.random((21, 3))
+
 puntos = [
-    SimpleNamespace(x=0.3 + i * 0.01, y=0.7 - i * 0.02)
-    for i in range(21)
+    SimpleNamespace(x=x, y=y, z=z)
+    for x, y, z in coordenadas
 ]
 
-# Extraemos las características.
 caracteristicas = extraer_caracteristicas(puntos)
 
-print(f"Dimensiones: {caracteristicas.shape}")
-print(f"Número de características: {caracteristicas.size}")
-print(f"Coordenadas de la muñeca: {caracteristicas[:2]}")
+# Comprobamos las dimensiones y la validez de los valores.
+assert caracteristicas.shape == (91,)
+assert np.all(np.isfinite(caracteristicas))
+print("Dimensiones y valores correctos")
 
-# Comprobamos la distancia normalizada entre los puntos 0 y 9.
-distancia = np.linalg.norm(caracteristicas[18:20])
-print(f"Distancia normalizada: {distancia:.4f}")
+# Comprobamos que la muñeca está situada en el origen.
+assert np.allclose(caracteristicas[:3], 0)
+print("Centrado correcto")
 
-# Simulamos un desplazamiento de la mano.
-puntos_desplazados = [
-    SimpleNamespace(x=punto.x + 0.1, y=punto.y + 0.2)
-    for punto in puntos
+# Comprobamos la invariancia respecto a la traslación.
+puntos_trasladados = [
+    SimpleNamespace(x=p.x + 0.1, y=p.y + 0.2, z=p.z + 0.3)
+    for p in puntos
 ]
 
-caracteristicas_desplazadas = extraer_caracteristicas(puntos_desplazados)
+assert np.allclose(
+    caracteristicas,
+    extraer_caracteristicas(puntos_trasladados)
+)
+print("Invariancia respecto a la traslacion correcta")
 
-print(f"Invariante al desplazamiento: {np.allclose(caracteristicas, caracteristicas_desplazadas)}")
-
-# Simulamos un cambio de tamaño de la mano.
+# Comprobamos la invariancia respecto a la escala.
 puntos_escalados = [
-    SimpleNamespace(x=punto.x * 0.5, y=punto.y * 0.5)
-    for punto in puntos
+    SimpleNamespace(x=p.x * 0.5, y=p.y * 0.5, z=p.z * 0.5)
+    for p in puntos
 ]
 
-caracteristicas_escaladas = extraer_caracteristicas(puntos_escalados)
+assert np.allclose(
+    caracteristicas,
+    extraer_caracteristicas(puntos_escalados)
+)
+print("Invariancia respecto a la escala correcta")
 
-print(f"Invariante al tamaño: {np.allclose(caracteristicas, caracteristicas_escaladas)}")
+# Comprobamos el tratamiento de entradas no válidas.
+assert extraer_caracteristicas([]) is None
+assert extraer_caracteristicas(puntos[:20]) is None
+assert extraer_caracteristicas([puntos[0]] * 21) is None
+print("Entradas no validas gestionadas correctamente")
 
-# Simulamos una mano con todos los puntos en la misma posición.
-puntos_invalidos = [
-    SimpleNamespace(x=0.5, y=0.5)
-    for _ in range(21)
-]
-
-caracteristicas_invalidas = extraer_caracteristicas(puntos_invalidos)
-
-print(f"Escala cero controlada: {caracteristicas_invalidas is None}")
+print("Todas las pruebas son correctas")
