@@ -20,6 +20,9 @@ instante_anterior = -1
 
 print("Reconocimiento iniciado. Pulsa Ctrl+C para terminar.")
 
+fotogramas = 0
+inicio_medicion = monotonic()
+
 try:
     while True:
         correcto, imagen = camara.read()
@@ -50,6 +53,18 @@ try:
                 print(f"Letra: {letra} | Confianza: {confianza:.2%}")
 
             letra_anterior = letra
+
+        # Medimos los fotogramas procesados por segundo.
+        fotogramas += 1
+        tiempo_transcurrido = monotonic() - inicio_medicion
+
+        if tiempo_transcurrido >= 1.0:
+            fps = fotogramas / tiempo_transcurrido
+
+            print(f"FPS: {fps:.2f}")
+
+            fotogramas = 0
+            inicio_medicion = monotonic()
 
 except KeyboardInterrupt:
     print("Finalizando reconocimiento...")
