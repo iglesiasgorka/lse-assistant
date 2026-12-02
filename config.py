@@ -33,3 +33,6 @@ FORMATO_AUDIO = "s16"
 TAMANO_BLOQUE_AUDIO = 8000
 INTERVALO_LECTURA_AUDIO = 0.1
 TIEMPO_CIERRE_AUDIO = 2.0
+
+# Configuración del reconocimiento de manos
+RUTA_MODELO_MANOS = "modelos/hand_landmarker.task"

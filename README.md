@@ -83,6 +83,29 @@ la instalación y garantizar la reproducibilidad del proyecto.
 
 Se conservan el README original y la licencia del modelo.
 
+### Modelo de detección de manos
+
+- Modelo: MediaPipe Hand Landmarker.
+- Desarrollador: Google.
+- Versión: 1.
+- Formato: TASK (Float16).
+- Tamaño: 7,82 MB.
+- Licencia: Apache 2.0.
+- Archivo: `modelos/hand_landmarker.task`.
+
+El modelo preentrenado permite detectar manos y extraer sus
+21 puntos anatómicos tridimensionales sin necesidad de conexión
+a Internet durante la inferencia.
+
+Se utiliza como componente de extracción de características
+para el posterior reconocimiento del alfabeto dactilológico.
+
+Fuente oficial:
+https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker
+
+Descarga original:
+https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+
 ## Estado del proyecto
 
 En desarrollo.
