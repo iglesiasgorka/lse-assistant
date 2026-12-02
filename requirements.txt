@@ -7,3 +7,5 @@ smbus2
 vosk
 opencv-contrib-python
 mediapipe
+numpy
+scikit-learn==1.8.0
