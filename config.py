@@ -36,3 +36,7 @@ TIEMPO_CIERRE_AUDIO = 2.0
 
 # Configuración del reconocimiento de manos
 RUTA_MODELO_MANOS = "modelos/hand_landmarker.task"
+
+# Configuración del clasificador
+RUTA_MODELO_LSE = "modelos/mlp_91.joblib"
+ALFA_SUAVIZADO = 0.35

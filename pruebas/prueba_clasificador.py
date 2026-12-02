@@ -1,71 +1,65 @@
-import cv2
-import mediapipe as mp
-import pickle
 import numpy as np
 
-from mediapipe.tasks import python
-from mediapipe.tasks.python import vision
-
-from vision.caracteristicas import extraer_caracteristicas
-
-# Cargamos el clasificador preentrenado de SignIA.
-with open("/modelo.pkl", "rb") as archivo:
-    modelo = pickle.load(archivo)
-
-# Configuramos el detector de manos.
-opciones_base = python.BaseOptions(
-    model_asset_path="modelos/hand_landmarker.task"
+from types import SimpleNamespace
+from vision.clasificador import (
+    cargar_clasificador,
+    obtener_puntuaciones,
+    suavizar_puntuaciones,
+    obtener_prediccion
 )
 
-opciones = vision.HandLandmarkerOptions(
-    base_options=opciones_base,
-    running_mode=vision.RunningMode.IMAGE,
-    num_hands=1,
-    min_hand_detection_confidence=0.5,
-    min_hand_presence_confidence=0.5
+# Comprobamos la carga del modelo.
+modelo = cargar_clasificador()
+
+assert modelo.n_features_in_ == 91
+assert len(modelo.classes_) == 22
+print("Modelo cargado correctamente")
+
+# Generamos puntos tridimensionales de prueba.
+generador = np.random.default_rng(42)
+coordenadas = generador.random((21, 3))
+
+puntos = [
+    SimpleNamespace(x=x, y=y, z=z)
+    for x, y, z in coordenadas
+]
+
+# Comprobamos las puntuaciones del clasificador.
+puntuaciones = obtener_puntuaciones(modelo, puntos)
+
+assert puntuaciones.shape == (22,)
+assert np.all(np.isfinite(puntuaciones))
+assert np.all(puntuaciones >= 0)
+assert np.all(puntuaciones <= 1)
+assert np.isclose(np.sum(puntuaciones), 1.0)
+print("Puntuaciones correctas")
+
+# Comprobamos el suavizado.
+anteriores = np.full(22, 1 / 22)
+
+suavizadas = suavizar_puntuaciones(puntuaciones, anteriores)
+
+assert np.allclose(
+    suavizar_puntuaciones(puntuaciones, None),
+    puntuaciones
 )
-
-# Cargamos el detector de manos.
-detector = vision.HandLandmarker.create_from_options(opciones)
-
-# Cargamos la imagen capturada previamente.
-imagen = cv2.imread("/entrada.jpg")
-
-if imagen is None:
-    detector.close()
-    raise RuntimeError("No se ha podido cargar la imagen")
-
-# Invertimos horizontalmente la imagen.
-imagen = cv2.flip(imagen, 1)
-
-# Convertimos la imagen al formato de MediaPipe.
-imagen_rgb = cv2.cvtColor(imagen, cv2.COLOR_BGR2RGB)
-
-imagen_mp = mp.Image(
-    image_format=mp.ImageFormat.SRGB,
-    data=imagen_rgb
+assert np.allclose(
+    suavizadas,
+    0.35 * puntuaciones + 0.65 * anteriores
 )
+print("Suavizado correcto")
 
-# Detectamos la mano.
-resultado = detector.detect(imagen_mp)
+# Comprobamos la obtención de la predicción.
+letra, confianza = obtener_prediccion(modelo, suavizadas)
 
-# Liberamos los recursos del detector.
-detector.close()
+assert letra == modelo.classes_[np.argmax(suavizadas)]
+assert np.isclose(confianza, np.max(suavizadas))
 
-if resultado.hand_landmarks:
-    puntos = resultado.hand_landmarks[0]
-    caracteristicas = extraer_caracteristicas(puntos)
-else:
-    caracteristicas = None
-    print("No se ha detectado ninguna mano")
+print("Letra:", letra)
+print("Confianza:", confianza)
 
-# Realizamos la predicción de la letra.
-if caracteristicas is not None:
-    probabilidades = modelo.predict_proba([caracteristicas])[0]
+# Comprobamos el tratamiento de entradas no válidas.
+assert obtener_puntuaciones(modelo, []) is None
+print("Entradas no validas gestionadas correctamente")
 
-    indice = np.argmax(probabilidades)
-    letra = modelo.classes_[indice]
-    confianza = probabilidades[indice]
-
-    print(f"Letra reconocida: {letra}")
-    print(f"Confianza: {confianza:.2%}")
+print("Todas las pruebas son correctas")

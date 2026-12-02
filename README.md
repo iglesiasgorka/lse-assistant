@@ -106,6 +106,22 @@ https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker
 Descarga original:
 https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
 
+### Clasificador del alfabeto dactilológico
+
+Modelo MLP entrenado durante la fase experimental del proyecto.
+
+- Arquitectura: 91 entradas, dos capas ocultas de 64 y 32 neuronas y 22 clases de salida.
+- Dataset: landmarks.csv v1.0.
+- Autor del dataset: Oscar de Simone Benítez.
+- Repositorio original: https://github.com/Oscar-DSB/lse-vision-artificial
+- Licencia declarada del proyecto original: MIT.
+- Alcance específico de la licencia sobre el dataset: no confirmado.
+
+El clasificador ha sido entrenado por nosotros mediante scikit-learn,
+utilizando 14.690 muestras después del proceso de curación de los datos.
+
+Se incluye el modelo entrenado, pero no el dataset original.
+
 ## Estado del proyecto
 
 En desarrollo.
