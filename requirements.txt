@@ -5,4 +5,5 @@
 gpiozero
 smbus2
 vosk
-opencv-python
+opencv-contrib-python
+mediapipe
