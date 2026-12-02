@@ -21,8 +21,9 @@ fps = camara.get(cv2.CAP_PROP_FPS)
 print(f"Resolución: {ancho}x{alto}")
 print(f"FPS configurados: {fps}")
 
-# Capturamos un fotograma de la cámara.
-correcto, imagen = camara.read()
+# Permitimos que la cámara ajuste el enfoque.
+for _ in range(60):
+    correcto, imagen = camara.read()
 
 if not correcto:
     camara.release()
