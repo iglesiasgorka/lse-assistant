@@ -40,3 +40,5 @@ RUTA_MODELO_MANOS = "modelos/hand_landmarker.task"
 # Configuración del clasificador
 RUTA_MODELO_LSE = "modelos/mlp_91.joblib"
 ALFA_SUAVIZADO = 0.35
+
+ESPEJO_CAMARA = True
