@@ -33,8 +33,9 @@ camara.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
 camara.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
 camara.set(cv2.CAP_PROP_FPS, 30)
 
-# Capturamos un fotograma.
-correcto, imagen = camara.read()
+# Capturamos varios fotogramas para permitir el autoenfoque.
+for _ in range(60):
+    correcto, imagen = camara.read()
 
 # Liberamos la cámara.
 camara.release()
