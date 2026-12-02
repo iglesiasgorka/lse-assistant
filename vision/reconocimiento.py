@@ -84,3 +84,76 @@ def reconocer_letra(modelo, puntos, puntuaciones_anteriores):
     )
 
     return letra, confianza, puntuaciones_suavizadas
+
+# Gestiona el hilo independiente de reconocimiento visual.
+def gestionar_reconocimiento_visual(cola_eventos, evento_vision, evento_fin):
+    camara = None
+    detector = None
+    
+    try:
+        modelo = cargar_clasificador()
+
+        while not evento_fin.is_set():
+            if not evento_vision.wait(0.1):
+                continue
+
+            if evento_fin.is_set():
+                break
+
+            camara = inicializar_camara()
+            detector = inicializar_detector()
+
+            puntuaciones_anteriores = None
+            letra_anterior = None
+            instante_anterior = -1
+
+            while evento_vision.is_set() and not evento_fin.is_set():
+                correcto, imagen = camara.read()
+
+                if not correcto:
+                    raise RuntimeError("No se ha podido capturar el fotograma")
+
+                # Garantizamos marcas temporales crecientes.
+                instante_ms = max(
+                    int(monotonic() * 1000),
+                    instante_anterior + 1
+                )
+                instante_anterior = instante_ms
+
+                puntos = detectar_mano(detector, imagen, instante_ms)
+
+                letra, confianza, puntuaciones_anteriores = reconocer_letra(
+                    modelo,
+                    puntos,
+                    puntuaciones_anteriores
+                )
+
+                if not evento_vision.is_set() or evento_fin.is_set():
+                    break
+
+                # Comunicamos únicamente los cambios de predicción.
+                if letra != letra_anterior:
+                    cola_eventos.put(
+                        ("LETRA_RECONOCIDA", (letra, confianza))
+                    )
+
+                    letra_anterior = letra
+            
+            # Liberamos los recursos al desactivar el reconocimiento.
+            camara.release()
+            camara = None
+
+            detector.close()
+            detector = None
+
+            cola_eventos.put(("FIN_VISION", None))
+
+    except Exception as error:
+        cola_eventos.put(("ERROR_VISION", str(error)))
+
+    finally:
+        if camara is not None:
+            camara.release()
+
+        if detector is not None:
+            detector.close()
