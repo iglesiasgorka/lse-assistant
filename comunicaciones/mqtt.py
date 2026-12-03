@@ -33,6 +33,7 @@ def inicializar_mqtt():
     )
 
     cliente.on_connect = al_conectar
+    cliente.on_disconnect = al_desconectar
 
     # Informa de una desconexion inesperada de la aplicacion.
     cliente.will_set(
@@ -105,3 +106,7 @@ def cerrar_mqtt(cliente):
 
     cliente.disconnect()
     cliente.loop_stop()
+
+# Informa de la perdida o cierre de la conexion MQTT.
+def al_desconectar(cliente, datos_usuario, flags, codigo_razon, propiedades):
+    print(f"Conexion MQTT cerrada: {codigo_razon}")
