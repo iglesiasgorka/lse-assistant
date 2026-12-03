@@ -42,3 +42,15 @@ RUTA_MODELO_LSE = "modelos/mlp_91.joblib"
 ALFA_SUAVIZADO = 0.35
 
 ESPEJO_CAMARA = True
+
+# Configuracion de la comunicacion MQTT.
+BROKER_MQTT = "10.42.0.1"
+PUERTO_MQTT = 1883
+KEEPALIVE_MQTT = 60
+
+# Topics de publicacion MQTT.
+TOPIC_LCD = "lse-assistant/lcd/estado"
+TOPIC_SIGNOS = "lse-assistant/signos/texto"
+TOPIC_VOZ = "lse-assistant/voz/texto"
+TOPIC_ESTADO = "lse-assistant/sistema/estado"
+TOPIC_CONEXION = "lse-assistant/sistema/conexion"
