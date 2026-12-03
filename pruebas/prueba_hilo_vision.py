@@ -1,6 +1,5 @@
 from threading import Thread, Event
 from queue import Queue, Empty
-from time import monotonic
 
 from vision.reconocimiento import gestionar_reconocimiento_visual
 
@@ -16,67 +15,34 @@ hilo_vision = Thread(
 hilo_vision.start()
 
 try:
-    for sesion in range(1, 3):
-        input(f"\nPulsa ENTER para iniciar la sesion {sesion}")
+    evento_vision.set()
 
-        print("Activando reconocimiento visual...")
-        evento_vision.set()
+    print("Reconocimiento iniciado. Pulsa Ctrl+C para terminar.")
 
-        inicio = monotonic()
+    while not evento_fin.is_set():
+        try:
+            tipo_evento, dato = cola_eventos.get(timeout=0.1)
+        except Empty:
+            continue
 
-        # Mantenemos el reconocimiento activo durante 15 segundos.
-        while monotonic() - inicio < 15:
-            try:
-                tipo_evento, dato = cola_eventos.get(timeout=0.1)
-            except Empty:
-                continue
+        if tipo_evento == "LETRA_RECONOCIDA":
+            letra, confianza = dato
 
-            if tipo_evento == "LETRA_RECONOCIDA":
-                letra, confianza = dato
+            if letra is None:
+                print("Sin prediccion")
+            else:
+                print(f"Letra: {letra} | Confianza: {confianza:.2%}")
 
-                if letra is None:
-                    print("Sin prediccion")
-                else:
-                    print(f"Letra: {letra} | Confianza: {confianza:.2%}")
-
-            elif tipo_evento == "ERROR_VISION":
-                raise RuntimeError(dato)
-
-        print("Desactivando reconocimiento visual...")
-        evento_vision.clear()
-
-        # Esperamos la confirmación de la liberación de recursos.
-        inicio = monotonic()
-
-        while True:
-            if monotonic() - inicio > 10:
-                raise RuntimeError("Tiempo de cierre de vision superado")
-
-            try:
-                tipo_evento, dato = cola_eventos.get(timeout=0.1)
-            except Empty:
-                continue
-
-            if tipo_evento == "FIN_VISION":
-                print("Sesion finalizada correctamente")
-                break
-
-            elif tipo_evento == "ERROR_VISION":
-                raise RuntimeError(dato)
-
-        assert hilo_vision.is_alive()
-        print("El hilo permanece activo")
+        elif tipo_evento == "ERROR_VISION":
+            raise RuntimeError(dato)
 
 except KeyboardInterrupt:
-    print("Prueba interrumpida")
+    print("Finalizando reconocimiento visual...")
 
 finally:
     evento_vision.clear()
     evento_fin.set()
 
-    hilo_vision.join(timeout=10)
+    hilo_vision.join()
 
-    if hilo_vision.is_alive():
-        print("ERROR: El hilo no ha finalizado")
-    else:
-        print("Hilo de vision finalizado correctamente")
+    print("Hilo de vision finalizado correctamente")

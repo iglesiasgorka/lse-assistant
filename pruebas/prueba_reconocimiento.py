@@ -61,7 +61,10 @@ try:
         if tiempo_transcurrido >= 1.0:
             fps = fotogramas / tiempo_transcurrido
 
-            print(f"FPS: {fps:.2f}")
+            if letra is not None:
+                print(f"FPS: {fps:.2f} | Letra: {letra} | Confianza: {confianza:.2%}")
+            else:
+                print(f"FPS: {fps:.2f} | Sin prediccion")
 
             fotogramas = 0
             inicio_medicion = monotonic()
