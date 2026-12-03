@@ -1,6 +1,7 @@
 # Virtual environments
 .venv/
 venv/
+.venv_monitor/
 
 # Python generated files
 __pycache__/
