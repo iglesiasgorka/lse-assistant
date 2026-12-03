@@ -86,7 +86,13 @@ def reconocer_letra(modelo, puntos, puntuaciones_anteriores):
     return letra, confianza, puntuaciones_suavizadas
 
 # Gestiona el hilo independiente de reconocimiento visual.
-def gestionar_reconocimiento_visual(cola_eventos, evento_vision, evento_fin):
+def gestionar_reconocimiento_visual(
+    cola_eventos,
+    evento_inicio_vision,
+    evento_vision,
+    evento_fin
+):
+
     camara = None
     detector = None
     
@@ -94,11 +100,17 @@ def gestionar_reconocimiento_visual(cola_eventos, evento_vision, evento_fin):
         modelo = cargar_clasificador()
 
         while not evento_fin.is_set():
-            if not evento_vision.wait(0.1):
+            if not evento_inicio_vision.wait(0.1):
                 continue
+
+            evento_inicio_vision.clear()
 
             if evento_fin.is_set():
                 break
+
+            if not evento_vision.is_set():
+                cola_eventos.put(("FIN_VISION", None))
+                continue
 
             camara = inicializar_camara()
             detector = inicializar_detector()
