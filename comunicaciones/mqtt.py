@@ -86,6 +86,15 @@ def publicar_mqtt(cliente, topic, datos):
                 retain=True
             )
 
+# Publica el contenido de las dos filas del LCD.
+def publicar_lcd(cliente, fila_1, fila_2):
+    datos = {
+        "fila_1": fila_1,
+        "fila_2": fila_2
+    }
+
+    publicar_mqtt(cliente, TOPIC_LCD, datos)
+
 # Publica el mensaje completo construido mediante signos.
 def publicar_texto_signos(cliente, texto):
     publicar_mqtt(cliente, TOPIC_SIGNOS, {"texto": texto})
