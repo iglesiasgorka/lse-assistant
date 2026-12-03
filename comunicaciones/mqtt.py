@@ -1,6 +1,7 @@
 import json
 import paho.mqtt.client as mqtt
 
+from threading import Lock
 from config import (
     BROKER_MQTT,
     PUERTO_MQTT,
@@ -17,19 +18,33 @@ def al_conectar(cliente, datos_usuario, flags, codigo_razon, propiedades):
     if codigo_razon == 0:
         print("Conexion MQTT establecida")
 
-        cliente.publish(
-            TOPIC_CONEXION,
-            json.dumps({"conectado": True}),
-            qos=1,
-            retain=True
-        )
+        # Recuperamos los ultimos mensajes almacenados.
+        with datos_usuario["bloqueo"]:
+            for topic, mensaje in datos_usuario["mensajes"].items():
+                cliente.publish(
+                    topic,
+                    mensaje,
+                    qos=1,
+                    retain=True
+                )
+
+            cliente.publish(
+                TOPIC_CONEXION,
+                json.dumps({"conectado": True}),
+                qos=1,
+                retain=True
+            )
     else:
         print(f"Error de conexion MQTT: {codigo_razon}")
 
 # Inicializa el cliente encargado de la comunicacion MQTT.
 def inicializar_mqtt():
     cliente = mqtt.Client(
-        mqtt.CallbackAPIVersion.VERSION2
+        mqtt.CallbackAPIVersion.VERSION2,
+        userdata={
+            "mensajes": {},
+            "bloqueo": Lock()
+        }
     )
 
     cliente.on_connect = al_conectar
@@ -57,22 +72,19 @@ def conectar_mqtt(cliente):
 
 # Publica informacion en formato JSON mediante MQTT.
 def publicar_mqtt(cliente, topic, datos):
-    if cliente.is_connected():
-        cliente.publish(
-            topic,
-            json.dumps(datos, ensure_ascii=False),
-            qos=1,
-            retain=True
-        )
+    mensaje = json.dumps(datos, ensure_ascii=False)
+    datos_usuario = cliente.user_data_get()
 
-# Publica el contenido de las dos filas del LCD.
-def publicar_lcd(cliente, fila_1, fila_2):
-    datos = {
-        "fila_1": fila_1,
-        "fila_2": fila_2
-    }
+    with datos_usuario["bloqueo"]:
+        datos_usuario["mensajes"][topic] = mensaje
 
-    publicar_mqtt(cliente, TOPIC_LCD, datos)
+        if cliente.is_connected():
+            cliente.publish(
+                topic,
+                mensaje,
+                qos=1,
+                retain=True
+            )
 
 # Publica el mensaje completo construido mediante signos.
 def publicar_texto_signos(cliente, texto):

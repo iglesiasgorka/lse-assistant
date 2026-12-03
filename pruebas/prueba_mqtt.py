@@ -22,7 +22,12 @@ def main():
         publicar_texto_voz(cliente, "Hola, esto es una prueba.")
         publicar_estado(cliente, "SIGNOS", "RECONOCIENDO")
 
-        input("Pulsa Enter para finalizar la prueba...")
+        input("Deten el broker MQTT y pulsa Enter...")
+
+        publicar_lcd(cliente, "Letra: O", "HOLA MUNDO")
+        publicar_texto_signos(cliente, "HOLA MUNDO")
+
+        input("Reinicia el broker MQTT y pulsa Enter para finalizar...")
 
     finally:
         cerrar_mqtt(cliente)
