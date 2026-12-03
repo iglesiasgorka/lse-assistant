@@ -2,6 +2,7 @@ from threading import Thread, Event
 from queue import Queue, Empty
 
 from hardware.leds import inicializar_leds, cerrar_leds
+from vision.reconocimiento import gestionar_reconocimiento_visual
 
 from hardware.pulsadores import (
     inicializar_pulsadores,
@@ -25,9 +26,18 @@ def main():
     evento_fin = Event()
     evento_inicio_escucha = Event()
     evento_escucha = Event()
+    evento_inicio_vision = Event()
+    evento_vision = Event()
 
     cola_eventos = Queue()
     cola_lcd = Queue()
+
+    # Modo de funcionamiento de la aplicación.
+    modo = "SIGNOS"
+
+    # Estado del reconocimiento visual.
+    letra_actual = None
+    texto_signos = ""
 
     # Estado del reconocimiento de voz.
     estado_escucha = "REPOSO"
@@ -65,16 +75,34 @@ def main():
         )
     )
 
+    # Creamos el hilo independiente de reconocimiento visual.
+    hilo_vision = Thread(
+        target=gestionar_reconocimiento_visual,
+        args=(
+            cola_eventos,
+            evento_inicio_vision,
+            evento_vision,
+            evento_fin
+        )
+    )
+
     # Inicia la ejecución de los hilos secundarios.
     hilo_pulsadores.start()
     hilo_lcd.start()
     hilo_voz.start()
+    hilo_vision.start()
 
     # Bucle principal de recepción de eventos.
     try:
-        # Indica que el sistema está preparado.
+        # Activamos el reconocimiento visual al iniciar la aplicación.
+        evento_vision.set()
+        evento_inicio_vision.set()
+
         led_verde.on()
-        cola_lcd.put(("ESTATICO", ("Voz a texto", "Pulsa boton 1")))
+
+        cola_lcd.put(
+            ("ESTATICO", ("Signos a texto", "Muestra la mano"))
+        )
 
         while not evento_fin.is_set():
             try:
@@ -85,7 +113,7 @@ def main():
             print(tipo_evento, dato)
 
             # Gestionamos las pulsaciones durante el modo voz a texto.
-            if tipo_evento == "PULSACION_CORTA":
+            if tipo_evento == "PULSACION_CORTA" and modo == "VOZ":
                 if dato == 1:
                     if estado_escucha == "REPOSO":
                         estado_escucha = "ESCUCHANDO"
@@ -114,34 +142,142 @@ def main():
                             ("ESTATICO", ("Texto borrado", "Pulsa boton 1"))
                         )
 
+            # Gestionamos las pulsaciones cortas en el modo de signos.
+            elif tipo_evento == "PULSACION_CORTA" and modo == "SIGNOS":
+                if dato == 1:
+                    if letra_actual is not None:
+                        texto_signos += letra_actual
+
+                elif dato == 2:
+                    texto_signos = texto_signos[:-1]
+
+                if letra_actual is None:
+                    fila_1 = "Muestra la mano"
+                else:
+                    fila_1 = f"Letra: {letra_actual}"
+
+                cola_lcd.put(
+                    ("ESTATICO", (fila_1, texto_signos[-16:]))
+                )
+
+            # Gestionamos el cambio de modo.
+            elif tipo_evento == "PULSACION_SIMULTANEA":
+                if modo == "SIGNOS":
+                    modo = "TRANSICION"
+                    letra_actual = None
+
+                    evento_vision.clear()
+
+                    cola_lcd.put(
+                        ("ESTATICO", ("Cambiando modo", "Voz a texto"))
+                    )
+
+                elif modo == "VOZ":
+                    modo = "TRANSICION"
+
+                    cola_lcd.put(
+                        ("ESTATICO", ("Cambiando modo", "Signos a texto"))
+                    )
+
+                    if estado_escucha == "REPOSO":
+                        cola_eventos.put(("FIN_ESCUCHA", None))
+
+                    elif estado_escucha == "ESCUCHANDO":
+                        estado_escucha = "FINALIZANDO"
+                        evento_escucha.clear()
+
+            # Confirmamos la finalización del reconocimiento visual.
+            elif tipo_evento == "FIN_VISION":
+                if modo == "TRANSICION":
+                    modo = "VOZ"
+
+                    led_verde.on()
+
+                    if texto_voz:
+                        cola_lcd.put(
+                            ("DESPLAZAMIENTO", texto_voz)
+                        )
+                    else:
+                        cola_lcd.put(
+                            ("ESTATICO", ("Voz a texto", "Pulsa boton 1"))
+                        )
+
+            # Gestionamos las predicciones del reconocimiento visual.
+            elif tipo_evento == "LETRA_RECONOCIDA":
+                if modo == "SIGNOS":
+                    letra_actual, confianza = dato
+
+                    if letra_actual is None:
+                        fila_1 = "Muestra la mano"
+                    else:
+                        fila_1 = f"Letra: {letra_actual}"
+
+                    cola_lcd.put(
+                        ("ESTATICO", (fila_1, texto_signos[-16:]))
+                    )
+
+            # Gestionamos las pulsaciones largas en el modo de signos.
+            elif tipo_evento == "PULSACION_LARGA" and modo == "SIGNOS":
+                if dato == 1:
+                    texto_signos += " "
+
+                elif dato == 2:
+                    texto_signos = ""
+
+                if letra_actual is None:
+                    fila_1 = "Muestra la mano"
+                else:
+                    fila_1 = f"Letra: {letra_actual}"
+
+                cola_lcd.put(
+                    ("ESTATICO", (fila_1, texto_signos[-16:]))
+                )
+
             # Gestionamos los resultados del reconocimiento de voz.
             elif tipo_evento == "TEXTO_RECONOCIDO":
-                if texto_voz:
-                    texto_voz += " "
+                if estado_escucha in ("ESCUCHANDO", "FINALIZANDO"):
+                    if texto_voz:
+                        texto_voz += " "
 
-                texto_voz += dato
+                    texto_voz += dato
 
-                cola_lcd.put(("DESPLAZAMIENTO", texto_voz))
+                    if modo == "VOZ":
+                        cola_lcd.put(("DESPLAZAMIENTO", texto_voz))
 
             # Confirmamos la finalización de la sesión de escucha.
             elif tipo_evento == "FIN_ESCUCHA":
                 estado_escucha = "REPOSO"
                 led_verde.on()
 
-                if texto_voz:
-                    cola_lcd.put(("DESPLAZAMIENTO", texto_voz))
-                else:
+                if modo == "TRANSICION":
+                    modo = "SIGNOS"
+                    letra_actual = None
+
+                    evento_vision.set()
+                    evento_inicio_vision.set()
+
                     cola_lcd.put(
-                        ("ESTATICO", ("Sin texto", "Pulsa boton 1"))
+                        ("ESTATICO", ("Muestra la mano", texto_signos[-16:]))
                     )
 
-            # Gestionamos los errores del reconocimiento de voz.
-            elif tipo_evento == "ERROR_VOZ":
-                print(f"Error de reconocimiento de voz: {dato}")
+                elif modo == "VOZ":
+                    if texto_voz:
+                        cola_lcd.put(("DESPLAZAMIENTO", texto_voz))
+                    else:
+                        cola_lcd.put(
+                            ("ESTATICO", ("Sin texto", "Pulsa boton 1"))
+                        )
+
+            # Gestionamos los errores de los hilos de reconocimiento.
+            elif tipo_evento in ("ERROR_VOZ", "ERROR_VISION"):
+                print(f"{tipo_evento}: {dato}")
 
                 evento_escucha.clear()
+                evento_vision.clear()
+
                 led_verde.off()
                 led_rojo.on()
+
                 evento_fin.set()
 
     except KeyboardInterrupt:
@@ -150,11 +286,14 @@ def main():
     finally:
         # Señaliza a los hilos secundarios que deben finalizar.
         evento_fin.set()
+        evento_vision.clear()
+        evento_escucha.clear()
 
         # Espera a que terminen los hilos secundarios.
         hilo_pulsadores.join()
         hilo_lcd.join()
         hilo_voz.join()
+        hilo_vision.join()
 
         # Libera los recursos del hardware.
         cerrar_pulsadores(pulsador_1, pulsador_2)
