@@ -47,6 +47,7 @@ ESPEJO_CAMARA = True
 BROKER_MQTT = "10.42.0.1"
 PUERTO_MQTT = 1883
 KEEPALIVE_MQTT = 60
+BROKER_MQTT_LOCAL = "127.0.0.1"
 
 # Topics de publicacion MQTT.
 TOPIC_LCD = "lse-assistant/lcd/estado"
