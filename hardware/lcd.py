@@ -1,7 +1,7 @@
 from time import sleep
 from unicodedata import normalize
 from queue import Empty
-
+from comunicaciones.mqtt import publicar_lcd
 from smbus2 import SMBus
 
 from config import (
@@ -62,10 +62,25 @@ def escribir_fila(bus, fila, texto):
     for caracter in texto:
         enviar_caracter(bus, caracter)
 
+    return texto
+
 # Actualiza el contenido de las dos filas de la pantalla.
 def escribir_pantalla(bus, texto_fila_1, texto_fila_2):
-    escribir_fila(bus, 0, texto_fila_1)
-    escribir_fila(bus, 1, texto_fila_2)
+    fila_1 = escribir_fila(bus, 0, texto_fila_1)
+    fila_2 = escribir_fila(bus, 1, texto_fila_2)
+
+    return fila_1, fila_2
+
+# Escribe en el LCD y publica su contenido mediante MQTT.
+def actualizar_pantalla(bus, texto_fila_1, texto_fila_2, cliente_mqtt=None):
+    fila_1, fila_2 = escribir_pantalla(
+        bus,
+        texto_fila_1,
+        texto_fila_2
+    )
+
+    if cliente_mqtt is not None:
+        publicar_lcd(cliente_mqtt, fila_1, fila_2)
 
 # Borra el contenido de la pantalla LCD.
 def borrar_pantalla(bus):
@@ -89,7 +104,7 @@ def obtener_fragmento(texto, posicion):
     return texto_fila_1, texto_fila_2
 
 # Gestiona las actualizaciones del LCD desde un hilo independiente.
-def gestionar_lcd(bus, cola_lcd, evento_fin):
+def gestionar_lcd(bus, cola_lcd, evento_fin, cliente_mqtt=None):
     texto_desplazamiento = None
     posicion = 0
 
@@ -112,7 +127,12 @@ def gestionar_lcd(bus, cola_lcd, evento_fin):
 
                     texto_fila_1, texto_fila_2 = obtener_fragmento(texto_desplazamiento, posicion)
 
-                    escribir_pantalla(bus, texto_fila_1, texto_fila_2)
+                    actualizar_pantalla(
+                        bus,
+                        texto_fila_1,
+                        texto_fila_2,
+                        cliente_mqtt
+                    )
 
                 # Finaliza el desplazamiento al llegar al último fragmento.
                 if posicion >= posicion_maxima:
@@ -125,7 +145,12 @@ def gestionar_lcd(bus, cola_lcd, evento_fin):
             texto_desplazamiento = None
 
             texto_fila_1, texto_fila_2 = contenido
-            escribir_pantalla(bus, texto_fila_1, texto_fila_2)
+            actualizar_pantalla(
+                bus,
+                texto_fila_1,
+                texto_fila_2,
+                cliente_mqtt
+            )
 
         elif tipo_mensaje == "DESPLAZAMIENTO":
             # Guarda el nuevo texto y comienza desde el principio.
@@ -133,4 +158,9 @@ def gestionar_lcd(bus, cola_lcd, evento_fin):
             posicion = 0
 
             texto_fila_1, texto_fila_2 = obtener_fragmento(texto_desplazamiento, posicion)
-            escribir_pantalla(bus, texto_fila_1, texto_fila_2)
+            actualizar_pantalla(
+                bus,
+                texto_fila_1,
+                texto_fila_2,
+                cliente_mqtt
+            )
