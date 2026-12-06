@@ -1,26 +1,12 @@
 from threading import Thread, Event
 from queue import Queue, Empty
 
+from config import COLUMNAS_LCD
 from hardware.leds import inicializar_leds, cerrar_leds
 from vision.reconocimiento import gestionar_reconocimiento_visual
-
-from hardware.pulsadores import (
-    inicializar_pulsadores,
-    detectar_pulsaciones,
-    cerrar_pulsadores
-)
-
-from hardware.lcd import (
-    inicializar_lcd,
-    gestionar_lcd,
-    cerrar_lcd
-)
-
-from audio.reconocimiento_voz import (
-    cargar_modelo,
-    gestionar_reconocimiento_voz
-)
-
+from hardware.pulsadores import inicializar_pulsadores, detectar_pulsaciones, cerrar_pulsadores
+from hardware.lcd import inicializar_lcd, gestionar_lcd, cerrar_lcd
+from audio.reconocimiento_voz import cargar_modelo, gestionar_reconocimiento_voz
 from comunicaciones.mqtt import (
     inicializar_mqtt,
     conectar_mqtt,
@@ -29,6 +15,15 @@ from comunicaciones.mqtt import (
     publicar_estado,
     cerrar_mqtt
 )
+
+# Actualiza el contenido del LCD durante el reconocimiento visual.
+def actualizar_lcd_signos(cola_lcd, letra_actual, texto_signos):
+    if letra_actual is None:
+        fila_1 = "Muestra la mano"
+    else:
+        fila_1 = f"Letra: {letra_actual}"
+
+    cola_lcd.put(("ESTATICO", (fila_1, texto_signos[-COLUMNAS_LCD:])))
 
 # Coordina el funcionamiento de los distintos módulos del sistema.
 def main():
@@ -72,7 +67,7 @@ def main():
     # Creación del hilo encargado de gestionar la pantalla LCD.
     hilo_lcd = Thread(
         target=gestionar_lcd,
-        args=(bus_lcd, cola_lcd, evento_fin, cliente_mqtt)
+        args=(bus_lcd, cola_lcd, cola_eventos, evento_fin, cliente_mqtt)
     )
 
     # Creamos el hilo independiente de reconocimiento de voz.
@@ -120,13 +115,11 @@ def main():
 
         led_verde.on()
 
-        cola_lcd.put(
-            ("ESTATICO", ("Signos a texto", "Muestra la mano"))
-        )
+        cola_lcd.put(("ESTATICO", ("Signos a texto", "Muestra la mano")))
 
         while not evento_fin.is_set():
             try:
-                tipo_evento, dato = cola_eventos.get(timeout=0.1)
+                tipo_evento, dato = cola_eventos.get(timeout = 0.1)
             except Empty:
                 continue
 
@@ -143,11 +136,9 @@ def main():
                         evento_escucha.set()
                         evento_inicio_escucha.set()
 
-                        led_verde.blink(on_time=0.3, off_time=0.3)
+                        led_verde.blink(on_time = 0.3, off_time = 0.3)
 
-                        cola_lcd.put(
-                            ("ESTATICO", ("Escuchando...", "Pulsa para parar"))
-                        )
+                        cola_lcd.put(("ESTATICO", ("Escuchando...", "Pulsa para parar")))
 
                     elif estado_escucha == "ESCUCHANDO":
                         estado_escucha = "FINALIZANDO"
@@ -156,9 +147,7 @@ def main():
 
                         evento_escucha.clear()
 
-                        cola_lcd.put(
-                            ("ESTATICO", ("Finalizando...", ""))
-                        )
+                        cola_lcd.put(("ESTATICO", ("Finalizando...", "")))
 
                 elif dato == 2:
                     if estado_escucha == "REPOSO":
@@ -166,9 +155,7 @@ def main():
 
                         publicar_texto_voz(cliente_mqtt, texto_voz)
 
-                        cola_lcd.put(
-                            ("ESTATICO", ("Texto borrado", "Pulsa boton 1"))
-                        )
+                        cola_lcd.put(("ESTATICO", ("Texto borrado", "Pulsa boton 1")))
 
             # Gestionamos las pulsaciones cortas en el modo de signos.
             elif tipo_evento == "PULSACION_CORTA" and modo == "SIGNOS":
@@ -181,14 +168,7 @@ def main():
 
                 publicar_texto_signos(cliente_mqtt, texto_signos)
 
-                if letra_actual is None:
-                    fila_1 = "Muestra la mano"
-                else:
-                    fila_1 = f"Letra: {letra_actual}"
-
-                cola_lcd.put(
-                    ("ESTATICO", (fila_1, texto_signos[-16:]))
-                )
+                actualizar_lcd_signos(cola_lcd, letra_actual, texto_signos)
 
             # Gestionamos el cambio de modo.
             elif tipo_evento == "PULSACION_SIMULTANEA":
@@ -201,18 +181,14 @@ def main():
 
                     evento_vision.clear()
 
-                    cola_lcd.put(
-                        ("ESTATICO", ("Cambiando modo", "Voz a texto"))
-                    )
+                    cola_lcd.put(("ESTATICO", ("Cambiando modo", "Voz a texto")))
 
                 elif modo == "VOZ":
                     modo = "TRANSICION"
 
                     publicar_estado(cliente_mqtt, modo, "CAMBIANDO_MODO")
                     
-                    cola_lcd.put(
-                        ("ESTATICO", ("Cambiando modo", "Signos a texto"))
-                    )
+                    cola_lcd.put(("ESTATICO", ("Cambiando modo", "Signos a texto")))
 
                     if estado_escucha == "REPOSO":
                         cola_eventos.put(("FIN_ESCUCHA", None))
@@ -231,27 +207,16 @@ def main():
                     led_verde.on()
 
                     if texto_voz:
-                        cola_lcd.put(
-                            ("DESPLAZAMIENTO", texto_voz)
-                        )
+                        cola_lcd.put(("DESPLAZAMIENTO", texto_voz))
                     else:
-                        cola_lcd.put(
-                            ("ESTATICO", ("Voz a texto", "Pulsa boton 1"))
-                        )
+                        cola_lcd.put(("ESTATICO", ("Voz a texto", "Pulsa boton 1")))
 
             # Gestionamos las predicciones del reconocimiento visual.
             elif tipo_evento == "LETRA_RECONOCIDA":
                 if modo == "SIGNOS":
                     letra_actual, confianza = dato
 
-                    if letra_actual is None:
-                        fila_1 = "Muestra la mano"
-                    else:
-                        fila_1 = f"Letra: {letra_actual}"
-
-                    cola_lcd.put(
-                        ("ESTATICO", (fila_1, texto_signos[-16:]))
-                    )
+                    actualizar_lcd_signos(cola_lcd, letra_actual, texto_signos)
 
             # Gestionamos las pulsaciones largas en el modo de signos.
             elif tipo_evento == "PULSACION_LARGA" and modo == "SIGNOS":
@@ -263,14 +228,7 @@ def main():
 
                 publicar_texto_signos(cliente_mqtt, texto_signos)
                 
-                if letra_actual is None:
-                    fila_1 = "Muestra la mano"
-                else:
-                    fila_1 = f"Letra: {letra_actual}"
-
-                cola_lcd.put(
-                    ("ESTATICO", (fila_1, texto_signos[-16:]))
-                )
+                actualizar_lcd_signos(cola_lcd, letra_actual, texto_signos)
 
             # Gestionamos los resultados del reconocimiento de voz.
             elif tipo_evento == "TEXTO_RECONOCIDO":
@@ -300,23 +258,18 @@ def main():
                     evento_vision.set()
                     evento_inicio_vision.set()
 
-                    cola_lcd.put(
-                        ("ESTATICO", ("Muestra la mano", texto_signos[-16:]))
-                    )
+                    actualizar_lcd_signos(cola_lcd, letra_actual, texto_signos)
 
                 elif modo == "VOZ":
                     publicar_estado(cliente_mqtt, modo, estado_escucha)
 
-
                     if texto_voz:
                         cola_lcd.put(("DESPLAZAMIENTO", texto_voz))
                     else:
-                        cola_lcd.put(
-                            ("ESTATICO", ("Sin texto", "Pulsa boton 1"))
-                        )
+                        cola_lcd.put(("ESTATICO", ("Sin texto", "Pulsa boton 1")))
 
             # Gestionamos los errores de los hilos de reconocimiento.
-            elif tipo_evento in ("ERROR_VOZ", "ERROR_VISION"):
+            elif tipo_evento in ("ERROR_VOZ", "ERROR_VISION", "ERROR_PULSADORES", "ERROR_LCD"):
                 print(f"{tipo_evento}: {dato}")
 
                 publicar_estado(cliente_mqtt, modo, tipo_evento)
@@ -333,24 +286,40 @@ def main():
         print("Finalizando programa...")
 
     finally:
-        # Señaliza a los hilos secundarios que deben finalizar.
+        # Señalizamos la finalización de los hilos secundarios.
         evento_fin.set()
         evento_vision.clear()
         evento_escucha.clear()
 
-        # Espera a que terminen los hilos secundarios.
+        # Esperamos a que terminen los hilos.
         hilo_pulsadores.join()
         hilo_lcd.join()
         hilo_voz.join()
         hilo_vision.join()
 
-        # Libera los recursos del hardware.
-        cerrar_pulsadores(pulsador_1, pulsador_2)
-        cerrar_leds(led_rojo, led_verde)
-        cerrar_lcd(bus_lcd)
+        # Liberamos los recursos de los pulsadores.
+        try:
+            cerrar_pulsadores(pulsador_1, pulsador_2)
+        except Exception as error:
+            print(f"Error al cerrar los pulsadores: {error}")
 
-        # Finaliza la comunicacion MQTT.
-        cerrar_mqtt(cliente_mqtt)
+        # Liberamos los recursos de los LEDs.
+        try:
+            cerrar_leds(led_rojo, led_verde)
+        except Exception as error:
+            print(f"Error al cerrar los LEDs: {error}")
+
+        # Liberamos los recursos del LCD.
+        try:
+            cerrar_lcd(bus_lcd)
+        except Exception as error:
+            print(f"Error al cerrar el LCD: {error}")
+
+        # Finalizamos la comunicación MQTT.
+        try:
+            cerrar_mqtt(cliente_mqtt)
+        except Exception as error:
+            print(f"Error al cerrar MQTT: {error}")
 
 
 if __name__ == "__main__":

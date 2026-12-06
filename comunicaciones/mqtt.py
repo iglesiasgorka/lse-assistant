@@ -21,19 +21,9 @@ def al_conectar(cliente, datos_usuario, flags, codigo_razon, propiedades):
         # Recuperamos los ultimos mensajes almacenados.
         with datos_usuario["bloqueo"]:
             for topic, mensaje in datos_usuario["mensajes"].items():
-                cliente.publish(
-                    topic,
-                    mensaje,
-                    qos=1,
-                    retain=True
-                )
+                cliente.publish(topic, mensaje, qos = 1, retain = True)
 
-            cliente.publish(
-                TOPIC_CONEXION,
-                json.dumps({"conectado": True}),
-                qos=1,
-                retain=True
-            )
+            cliente.publish(TOPIC_CONEXION, json.dumps({"conectado": True}), qos = 1, retain = True)
     else:
         print(f"Error de conexion MQTT: {codigo_razon}")
 
@@ -51,23 +41,13 @@ def inicializar_mqtt():
     cliente.on_disconnect = al_desconectar
 
     # Informa de una desconexion inesperada de la aplicacion.
-    cliente.will_set(
-        TOPIC_CONEXION,
-        json.dumps({"conectado": False}),
-        qos=1,
-        retain=True
-    )
+    cliente.will_set(TOPIC_CONEXION, json.dumps({"conectado": False}), qos = 1, retain=True)
 
     return cliente
 
 # Inicia la conexion con el broker MQTT en segundo plano.
 def conectar_mqtt(cliente):
-    cliente.connect_async(
-        BROKER_MQTT,
-        PUERTO_MQTT,
-        KEEPALIVE_MQTT
-    )
-
+    cliente.connect_async(BROKER_MQTT, PUERTO_MQTT, KEEPALIVE_MQTT)
     cliente.loop_start()
 
 # Publica informacion en formato JSON mediante MQTT.
@@ -79,12 +59,7 @@ def publicar_mqtt(cliente, topic, datos):
         datos_usuario["mensajes"][topic] = mensaje
 
         if cliente.is_connected():
-            cliente.publish(
-                topic,
-                mensaje,
-                qos=1,
-                retain=True
-            )
+            cliente.publish(topic, mensaje, qos = 1, retain = True)
 
 # Publica el contenido de las dos filas del LCD.
 def publicar_lcd(cliente, fila_1, fila_2):
@@ -115,18 +90,17 @@ def publicar_estado(cliente, modo, estado):
 
 # Finaliza ordenadamente la comunicacion MQTT.
 def cerrar_mqtt(cliente):
-    if cliente.is_connected():
-        mensaje = cliente.publish(
-            TOPIC_CONEXION,
-            json.dumps({"conectado": False}),
-            qos=1,
-            retain=True
-        )
+    try:
+        if cliente.is_connected():
+            mensaje = cliente.publish(TOPIC_CONEXION, json.dumps({"conectado": False}), qos = 1, retain = True)
 
-        mensaje.wait_for_publish(timeout=2.0)
+            mensaje.wait_for_publish(timeout=2.0)
 
-    cliente.disconnect()
-    cliente.loop_stop()
+    finally:
+        try:
+            cliente.disconnect()
+        finally:
+            cliente.loop_stop()
 
 # Informa de la perdida o cierre de la conexion MQTT.
 def al_desconectar(cliente, datos_usuario, flags, codigo_razon, propiedades):

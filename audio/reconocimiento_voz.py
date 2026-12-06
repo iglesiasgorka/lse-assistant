@@ -35,18 +35,20 @@ def iniciar_captura_audio():
 
 # Detiene el proceso de captura y libera sus recursos.
 def detener_captura_audio(proceso_audio):
-    if proceso_audio.poll() is None:
-        proceso_audio.terminate()
+    try:
+        if proceso_audio.poll() is None:
+            proceso_audio.terminate()
 
-        try:
-            proceso_audio.wait(timeout=TIEMPO_CIERRE_AUDIO)
+            try:
+                proceso_audio.wait(timeout = TIEMPO_CIERRE_AUDIO)
 
-        except subprocess.TimeoutExpired:
-            # Forzamos el cierre si el proceso no responde.
-            proceso_audio.kill()
-            proceso_audio.wait()
+            except subprocess.TimeoutExpired:
+                # Forzamos el cierre si el proceso no responde.
+                proceso_audio.kill()
+                proceso_audio.wait()
 
-    proceso_audio.stdout.close()
+    finally:
+        proceso_audio.stdout.close()
 
 # Lee un bloque de audio sin bloquear indefinidamente el hilo.
 def leer_bloque_audio(proceso_audio):

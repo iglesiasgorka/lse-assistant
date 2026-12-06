@@ -620,6 +620,12 @@ def main():
 
         ventana.mainloop()
 
+        ventana.mainloop()
+
+    except KeyboardInterrupt:
+        print("Finalizando monitor...")
+        ventana.destroy()
+
     finally:
         cerrar_suscriptor(cliente)
 

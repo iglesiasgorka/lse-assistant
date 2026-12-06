@@ -52,10 +52,7 @@ def al_recibir_mensaje(cliente, cola_mensajes, mensaje):
 
 # Inicializa el cliente MQTT del monitor.
 def inicializar_suscriptor(cola_mensajes):
-    cliente = mqtt.Client(
-        mqtt.CallbackAPIVersion.VERSION2,
-        userdata=cola_mensajes
-    )
+    cliente = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, userdata = cola_mensajes)
 
     cliente.on_connect = al_conectar
     cliente.on_disconnect = al_desconectar
@@ -66,16 +63,14 @@ def inicializar_suscriptor(cola_mensajes):
 
 # Inicia la conexion MQTT en segundo plano.
 def conectar_suscriptor(cliente):
-    cliente.connect_async(
-        BROKER_MQTT_LOCAL,
-        PUERTO_MQTT,
-        KEEPALIVE_MQTT
-    )
+    cliente.connect_async(BROKER_MQTT_LOCAL, PUERTO_MQTT, KEEPALIVE_MQTT)
 
     cliente.loop_start()
 
 
 # Finaliza ordenadamente la conexion MQTT.
 def cerrar_suscriptor(cliente):
-    cliente.disconnect()
-    cliente.loop_stop()
+    try:
+        cliente.disconnect()
+    finally:
+        cliente.loop_stop()

@@ -22,6 +22,7 @@ DISPOSITIVO_CAMARA = "/dev/video0"
 ANCHO_CAMARA = 640
 ALTO_CAMARA = 480
 FPS_CAMARA = 30
+ESPEJO_CAMARA = True
 
 # Configuración del audio
 FRECUENCIA_MUESTREO = 16000
@@ -40,8 +41,6 @@ RUTA_MODELO_MANOS = "modelos/hand_landmarker.task"
 # Configuración del clasificador
 RUTA_MODELO_LSE = "modelos/mlp_91.joblib"
 ALFA_SUAVIZADO = 0.35
-
-ESPEJO_CAMARA = True
 
 # Configuracion de la comunicacion MQTT.
 BROKER_MQTT = "10.42.0.1"

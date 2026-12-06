@@ -2,10 +2,7 @@ import numpy as np
 
 # Extrae las características de la mano para el MLP 91.
 def extraer_caracteristicas(puntos):
-    coordenadas = np.array([
-        (punto.x, punto.y, punto.z)
-        for punto in puntos
-    ])
+    coordenadas = np.array([(punto.x, punto.y, punto.z) for punto in puntos])
 
     # Comprobamos que tenemos 21 puntos tridimensionales válidos.
     if coordenadas.shape != (21, 3) or not np.all(np.isfinite(coordenadas)):
@@ -68,9 +65,7 @@ def extraer_caracteristicas(puntos):
     distancias_pulgar = []
 
     for punta in puntas[1:]:
-        distancia = np.linalg.norm(
-            coordenadas_normalizadas[4] - coordenadas_normalizadas[punta]
-        )
+        distancia = np.linalg.norm(coordenadas_normalizadas[4] - coordenadas_normalizadas[punta])
 
         distancias_pulgar.append(distancia / escala_mano)
 
@@ -79,10 +74,7 @@ def extraer_caracteristicas(puntos):
     distancias_dedos = []
 
     for punto_1, punto_2 in parejas:
-        distancia = np.linalg.norm(
-            coordenadas_normalizadas[punto_1] -
-            coordenadas_normalizadas[punto_2]
-        )
+        distancia = np.linalg.norm(coordenadas_normalizadas[punto_1] - coordenadas_normalizadas[punto_2])
 
         distancias_dedos.append(distancia / escala_mano)
 
@@ -102,10 +94,7 @@ def extraer_caracteristicas(puntos):
     normal = normal / norma_normal
 
     # Calculamos el centro de referencia de la palma.
-    centro_palma = np.mean(
-        coordenadas_normalizadas[[0, 5, 9, 13, 17]],
-        axis=0
-    )
+    centro_palma = np.mean(coordenadas_normalizadas[[0, 5, 9, 13, 17]], axis = 0)
 
     # Calculamos las alturas relativas de las puntas de los dedos.
     alturas = []
@@ -120,10 +109,7 @@ def extraer_caracteristicas(puntos):
     distancias_cruzadas = []
 
     for punto_1, punto_2 in [(8, 16), (12, 20)]:
-        distancia = np.linalg.norm(
-            coordenadas_normalizadas[punto_1] -
-            coordenadas_normalizadas[punto_2]
-        )
+        distancia = np.linalg.norm(coordenadas_normalizadas[punto_1] - coordenadas_normalizadas[punto_2])
 
         distancias_cruzadas.append(distancia / escala_mano)
 

@@ -35,10 +35,7 @@ def suavizar_puntuaciones(puntuaciones, puntuaciones_anteriores):
     if puntuaciones_anteriores is None:
         return puntuaciones
 
-    return (
-        ALFA_SUAVIZADO * puntuaciones +
-        (1 - ALFA_SUAVIZADO) * puntuaciones_anteriores
-    )
+    return (ALFA_SUAVIZADO * puntuaciones + (1 - ALFA_SUAVIZADO) * puntuaciones_anteriores)
 
 # Obtiene la letra con mayor puntuación.
 def obtener_prediccion(modelo, puntuaciones):
